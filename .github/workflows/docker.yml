@@ -2,7 +2,7 @@ name: docker
 
 on:
   push:
-    branches: [main]
+    branches: [main, develop]
     paths: ["go/**", "js/**", ".github/workflows/docker.yml"]
   workflow_dispatch:
 
@@ -24,15 +24,18 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      # `latest` and the sha tag follow main only; develop pushes get their own
+      # names so a develop build never moves what production pulls.
       - id: meta
         uses: docker/metadata-action@v5
         with:
           images: ghcr.io/${{ github.repository_owner }}/relay
           flavor: latest=false
           tags: |
-            type=raw,value=${{ matrix.variant }}
-            type=raw,value=${{ matrix.variant }}-${{ github.sha }}
-            type=raw,value=latest,enable=${{ matrix.variant == 'go' }}
+            type=raw,value=${{ matrix.variant }},enable=${{ github.ref_name == 'main' }}
+            type=raw,value=${{ matrix.variant }}-${{ github.sha }},enable=${{ github.ref_name == 'main' }}
+            type=raw,value=latest,enable=${{ matrix.variant == 'go' && github.ref_name == 'main' }}
+            type=raw,value=${{ matrix.variant }}-develop,enable=${{ github.ref_name == 'develop' }}
       - uses: docker/build-push-action@v6
         with:
           context: ${{ matrix.variant }}
